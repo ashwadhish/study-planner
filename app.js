@@ -1,21 +1,51 @@
 (() => {
   const NAV_ITEMS = [
-    { id: 'dashboard', label: 'Dashboard' },
-    { id: 'subjects', label: 'My Subjects' },
-    { id: 'timer', label: 'Study Timer' },
-    { id: 'history', label: 'Study History' },
-    { id: 'tasks', label: 'Tasks & Assignments' },
-    { id: 'planner', label: 'Study Planner' },
-    { id: 'calendar', label: 'Calendar' },
-    { id: 'exams', label: 'Examinations' },
-    { id: 'notes', label: 'Notes & Materials' },
-    { id: 'flashcards', label: 'Flashcards & Quizzes' },
-    { id: 'habits', label: 'Goals & Habits' },
-    { id: 'analytics', label: 'Analytics & Reports' },
-    { id: 'ai', label: 'AI Study Assistant' },
-    { id: 'achievements', label: 'Achievements' },
-    { id: 'settings', label: 'Settings' }
+    { id: 'dashboard', label: 'Dashboard', icon: 'layout-dashboard', group: 'Overview' },
+    { id: 'subjects', label: 'My Subjects', icon: 'book-open', group: 'Academics' },
+    { id: 'timer', label: 'Study Timer', icon: 'timer', group: 'Academics' },
+    { id: 'history', label: 'Study History', icon: 'history', group: 'Academics' },
+    { id: 'tasks', label: 'Tasks & Assignments', icon: 'check-square', group: 'Academics' },
+    { id: 'planner', label: 'Study Planner', icon: 'calendar-range', group: 'Academics' },
+    { id: 'calendar', label: 'Calendar', icon: 'calendar-days', group: 'Academics' },
+    { id: 'exams', label: 'Examinations', icon: 'graduation-cap', group: 'Academics' },
+    { id: 'notes', label: 'Notes & Materials', icon: 'file-text', group: 'Tools' },
+    { id: 'flashcards', label: 'Flashcards & Quizzes', icon: 'layers', group: 'Tools' },
+    { id: 'habits', label: 'Goals & Habits', icon: 'flame', group: 'Tools' },
+    { id: 'analytics', label: 'Analytics & Reports', icon: 'bar-chart-3', group: 'Tools' },
+    { id: 'ai', label: 'AI Study Assistant', icon: 'sparkles', group: 'Tools' },
+    { id: 'achievements', label: 'Achievements', icon: 'trophy', group: 'Tools' },
+    { id: 'admin', label: 'Admin / User', icon: 'shield-check', group: 'System' },
+    { id: 'settings', label: 'Settings', icon: 'settings', group: 'System' }
   ];
+
+  function icon(name) {
+    return `<i data-lucide="${name}" class="ui-icon" aria-hidden="true"></i>`;
+  }
+
+  function renderWeeklyChart(data) {
+    const days = [];
+    for (let i = 6; i >= 0; i--) {
+      const d = new Date();
+      d.setDate(d.getDate() - i);
+      const iso = d.toISOString().slice(0, 10);
+      const label = d.toLocaleDateString(undefined, { weekday: 'short' });
+      const mins = (data.sessions || []).filter(s => s.date === iso).reduce((a, b) => a + Number(b.durationMins || 0), 0);
+      days.push({ iso, label, mins });
+    }
+    const maxMins = Math.max(30, ...days.map(d => d.mins));
+    return `
+      <div class="bar-chart" role="img" aria-label="Last 7 days study minutes">
+        ${days.map(d => {
+          const h = Math.round((d.mins / maxMins) * 100);
+          return `<div class="bar-col" title="${d.iso}: ${d.mins} min">
+            <div class="bar-val">${d.mins ? `${d.mins}m` : '0'}</div>
+            <div class="bar-track"><div class="bar-fill" style="height:${d.mins ? Math.max(8, h) : 0}%"></div></div>
+            <div class="bar-label">${esc(d.label)}</div>
+          </div>`;
+        }).join('')}
+      </div>
+    `;
+  }
 
   const STORAGE_KEYS = {
     accounts: 'st_accounts_v1',
@@ -27,6 +57,8 @@
     email: 'demo@studytracker.edu',
     passwordHash: btoa('StudyDemo2026!'),
     verified: true,
+    role: 'Admin',
+    createdAt: '2026-09-01',
     profile: {
       name: 'Aarav Nair',
       institution: 'Cochin University of Science & Tech',
@@ -122,6 +154,9 @@
     flashIndex: 0,
     flashFlipped: false,
     focusMode: false,
+    adminTab: 'overview',
+    adminUserEmail: null,
+    adminHistoryFilter: 'all',
     timer: { mode: 'pomodoro', seconds: 25 * 60, total: 25 * 60, running: false, subjectId: 's1', topic: '', notes: '', startedAt: null, intervalId: null }
   };
 
@@ -280,6 +315,8 @@
           email,
           passwordHash: btoa(String(fd.get('password'))),
           verified: true,
+          role: 'Student',
+          createdAt: todayStr(),
           profile: {
             ...DEMO_ACCOUNT.profile,
             name: String(fd.get('name')).trim(),
@@ -343,17 +380,23 @@
             </div>
           </div>
           <nav class="nav-list">
-            ${NAV_ITEMS.map(item => `
+            ${NAV_ITEMS.map((item, idx) => `
+              ${idx === 0 || NAV_ITEMS[idx - 1].group !== item.group ? `<div class="nav-group-label">${item.group}</div>` : ''}
               <button class="nav-btn ${state.route === item.id ? 'active' : ''}" data-nav="${item.id}">
-                <span>${item.label}</span>
+                <span class="nav-item-inner">${icon(item.icon)}<span>${item.label}</span></span>
                 ${item.id === 'tasks' && m.tasksPending ? `<span class="badge">${m.tasksPending}</span>` : ''}
               </button>
             `).join('')}
           </nav>
-          <div class="card" style="padding:12px;margin-top:auto">
-            <div style="font-weight:700;font-size:13px">${esc(account.profile.name)}</div>
-            <div class="muted">${esc(account.profile.course || 'Student')}</div>
-            <button class="btn btn-sm" style="margin-top:8px;width:100%" id="logout-btn">Sign Out</button>
+          <div class="sidebar-user">
+            <div class="sidebar-user-top" data-nav="admin" title="Open Admin / User Profile">
+              <div class="avatar">${esc((account.profile.name || 'U').split(' ').map(w => w[0]).slice(0, 2).join('').toUpperCase())}</div>
+              <div style="min-width:0">
+                <div style="font-weight:700;font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(account.profile.name)}</div>
+                <div class="muted" style="font-size:11.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(account.role || 'Student')} • ${esc(account.profile.course || 'Learner')}</div>
+              </div>
+            </div>
+            <button class="btn btn-sm" style="width:100%" id="logout-btn">Sign Out</button>
           </div>
         </aside>
 
@@ -373,11 +416,11 @@
       </div>
 
       <nav class="mobile-nav">
-        <button data-nav="dashboard">Home</button>
-        <button data-nav="subjects">Subjects</button>
-        <button data-nav="timer">Timer</button>
-        <button data-nav="tasks">Tasks</button>
-        <button data-nav="ai">AI</button>
+        <button class="${state.route === 'dashboard' ? 'active' : ''}" data-nav="dashboard">Home</button>
+        <button class="${state.route === 'subjects' ? 'active' : ''}" data-nav="subjects">Subjects</button>
+        <button class="${state.route === 'timer' ? 'active' : ''}" data-nav="timer">Timer</button>
+        <button class="${state.route === 'tasks' ? 'active' : ''}" data-nav="tasks">Tasks</button>
+        <button class="${state.route === 'admin' ? 'active' : ''}" data-nav="admin">User</button>
       </nav>
     `;
 
@@ -391,7 +434,7 @@
     const subjects = (data.subjects || []).filter(s => s.name.toLowerCase().includes(q) || s.code.toLowerCase().includes(q));
     const sessions = (data.sessions || []).filter(s => (s.topic || '').toLowerCase().includes(q));
     return `
-      <div class="card">
+      <div class="card hero-banner">
         <div class="card-head"><h2>Search Results for "${esc(state.search)}"</h2><button class="btn btn-sm" id="clear-search-btn">Clear</button></div>
         <div class="grid-2">
           <div><h3>Subjects (${subjects.length})</h3>${subjects.map(s => `<div class="muted">${esc(s.code)} — ${esc(s.name)}</div>`).join('') || '<div class="muted">None</div>'}</div>
@@ -419,6 +462,7 @@
       case 'analytics': return renderAnalytics(data, m);
       case 'ai': return renderAI(data);
       case 'achievements': return renderAchievements(data, m);
+      case 'admin': return renderAdmin(data, account, m);
       case 'settings': return renderSettings(data, account);
       default: return renderDashboard(data, account, m);
     }
@@ -436,7 +480,7 @@
     const quote = quotes[new Date().getDate() % quotes.length];
 
     return `
-      <div class="card">
+      <div class="card hero-banner">
         <div class="card-head">
           <div>
             <h1>Good ${new Date().getHours() < 12 ? 'morning' : new Date().getHours() < 18 ? 'afternoon' : 'evening'}, ${esc(account.profile.name)}</h1>
@@ -453,11 +497,27 @@
 
       ${data.widgets?.summary !== false ? `
       <div class="grid-4">
-        <div class="card"><div class="muted">Today's Study</div><div class="kpi-val">${m.todayMins}m</div><div class="muted">${goalPct}% of daily target</div></div>
-        <div class="card"><div class="muted">Weekly / Monthly</div><div class="kpi-val">${(m.weekMins / 60).toFixed(1)}h</div><div class="muted">${(m.monthMins / 60).toFixed(1)}h this month</div></div>
-        <div class="card"><div class="muted">Study Streak</div><div class="kpi-val">${m.streak} days</div><div class="muted">Lvl ${m.level} • ${m.xp} XP</div></div>
-        <div class="card"><div class="muted">Tasks Completed</div><div class="kpi-val">${m.tasksDone}</div><div class="muted">${m.tasksPending} pending</div></div>
+        <div class="card kpi-card"><div class="kpi-head"><div class="muted">Today's Study</div><div class="kpi-icon">${icon('clock')}</div></div><div class="kpi-val" data-count="${m.todayMins}" data-suffix="m">${m.todayMins}m</div><div class="muted">${goalPct}% of daily target</div></div>
+        <div class="card kpi-card"><div class="kpi-head"><div class="muted">Weekly / Monthly</div><div class="kpi-icon">${icon('trending-up')}</div></div><div class="kpi-val">${(m.weekMins / 60).toFixed(1)}h</div><div class="muted">${(m.monthMins / 60).toFixed(1)}h this month</div></div>
+        <div class="card kpi-card"><div class="kpi-head"><div class="muted">Study Streak</div><div class="kpi-icon">${icon('flame')}</div></div><div class="kpi-val" data-count="${m.streak}" data-suffix=" days">${m.streak} days</div><div class="muted">Lvl ${m.level} • ${m.xp} XP</div></div>
+        <div class="card kpi-card"><div class="kpi-head"><div class="muted">Tasks Completed</div><div class="kpi-icon">${icon('check-circle-2')}</div></div><div class="kpi-val" data-count="${m.tasksDone}">${m.tasksDone}</div><div class="muted">${m.tasksPending} pending</div></div>
       </div>` : ''}
+
+      <div class="grid-2">
+        <div class="card">
+          <div class="card-head"><h3>Last 7 Days Study Activity</h3><span class="badge">${(m.weekMins / 60).toFixed(1)}h total</span></div>
+          ${renderWeeklyChart(data)}
+        </div>
+        <div class="card">
+          <div class="card-head"><h3>Upcoming Tasks</h3><button class="btn btn-sm" data-nav="tasks">View All</button></div>
+          ${(data.tasks || []).filter(t => t.status !== 'done').slice(0, 4).map(t => `
+            <div style="display:flex;justify-content:space-between;align-items:center;padding:9px 0;border-bottom:1px solid var(--border)">
+              <div><strong>${esc(t.title)}</strong><div class="muted" style="font-size:12px">${esc(subjectName(data, t.subjectId))} • Due ${esc(t.dueDate)}</div></div>
+              <span class="badge ${t.priority === 'Urgent' ? 'badge-danger' : t.priority === 'High' ? 'badge-warn' : ''}">${esc(t.priority)}</span>
+            </div>
+          `).join('') || '<div class="empty-state">All caught up! No pending tasks.</div>'}
+        </div>
+      </div>
 
       <div class="grid-2">
         ${data.widgets?.subjects !== false ? `
@@ -489,7 +549,7 @@
 
   function renderSubjects(data) {
     return `
-      <div class="card">
+      <div class="card hero-banner">
         <div class="card-head"><h2>My Subjects</h2></div>
         <form id="subject-form" class="form-grid">
           <label class="field">Name <input name="name" required placeholder="Computer Networks" /></label>
@@ -568,7 +628,7 @@
   function renderHistory(data) {
     const rows = (data.sessions || []).filter(s => state.subjectFilter === 'ALL' || s.subjectId === state.subjectFilter);
     return `
-      <div class="card">
+      <div class="card hero-banner">
         <div class="card-head">
           <h2>Study Session History (${rows.length})</h2>
           <select id="history-subject-filter" class="search-box" style="max-width:240px">
@@ -607,7 +667,7 @@
     });
 
     return `
-      <div class="card">
+      <div class="card hero-banner">
         <div class="card-head"><h2>Tasks & Assignments</h2></div>
         <form id="task-form" class="form-grid">
           <label class="field">Title <input name="title" required placeholder="Solve 5 DP problems" /></label>
@@ -663,7 +723,7 @@
 
   function renderPlanner(data) {
     return `
-      <div class="card">
+      <div class="card hero-banner">
         <div class="card-head"><h2>Study Planner & Weekly Timetable</h2><button class="btn btn-sm btn-emerald" id="auto-plan-btn">Smart Suggest Slots</button></div>
         <form id="schedule-form" class="form-grid">
           <label class="field">Day <select name="day"><option>Mon</option><option>Tue</option><option>Wed</option><option>Thu</option><option>Fri</option><option>Sat</option><option>Sun</option></select></label>
@@ -794,13 +854,17 @@
     const maxMins = Math.max(1, ...bySub.map(x => x.mins));
 
     return `
-      <div class="card">
+      <div class="card hero-banner">
         <div class="card-head"><h2>Analytics & Reports</h2><div style="display:flex;gap:8px"><button class="btn btn-sm btn-emerald" id="export-csv-btn">Export CSV</button><button class="btn btn-sm" onclick="window.print()">Print / PDF</button></div></div>
         <div class="grid-4">
           <div class="card"><div class="muted">Total Study Time</div><div class="kpi-val">${(m.totalMins / 60).toFixed(1)}h</div></div>
           <div class="card"><div class="muted">Weekly Study</div><div class="kpi-val">${(m.weekMins / 60).toFixed(1)}h</div></div>
           <div class="card"><div class="muted">Task Completion</div><div class="kpi-val">${m.tasksDone}</div></div>
           <div class="card"><div class="muted">Productivity Score</div><div class="kpi-val">${m.productivityScore}%</div></div>
+        </div>
+        <div style="margin-top:18px">
+          <h3>Last 7 Days Trend</h3>
+          ${renderWeeklyChart(data)}
         </div>
         <div style="margin-top:18px">
           <h3>Subject-Wise Recorded Minutes</h3>
@@ -811,15 +875,34 @@
   }
 
   function renderAI(data) {
+    const prompts = [
+      'Create a 7-day revision plan',
+      'Which subject needs focus?',
+      'Generate a 3-question quiz',
+      'Analyze my study habits'
+    ];
     return `
-      <div class="card">
-        <h2>AI Study Assistant (Grounded in Your Recorded Data)</h2>
-        <div style="display:flex;flex-direction:column;gap:10px;margin:14px 0">
-          ${(data.aiHistory || []).map(msg => `<div class="card" style="padding:12px;background:${msg.role === 'user' ? 'var(--surface-2)' : 'var(--bg)'}"><strong>${msg.role === 'user' ? 'You' : 'Assistant'}:</strong><div style="margin-top:4px;white-space:pre-wrap">${esc(msg.text)}</div></div>`).join('')}
+      <div class="card hero-banner">
+        <div class="card-head">
+          <div>
+            <h2>AI Study Assistant</h2>
+            <div class="muted">Grounded in your real subjects, tasks, and recorded study sessions</div>
+          </div>
+          <span class="badge badge-emerald">${icon('sparkles')} Ready</span>
         </div>
-        <form id="ai-form" style="display:flex;gap:8px">
-          <input id="ai-input" class="search-box" style="max-width:none" placeholder="Ask for a revision plan, quiz, or study habit insight..." required />
-          <button class="btn btn-primary" type="submit">Ask AI</button>
+        <div class="chat-shell">
+          ${(data.aiHistory || []).map(msg => `
+            <div class="chat-bubble ${msg.role === 'user' ? 'chat-user' : 'chat-assistant'}">
+              ${esc(msg.text)}
+            </div>
+          `).join('')}
+        </div>
+        <div class="chat-suggestions" style="margin-top:12px">
+          ${prompts.map(p => `<button type="button" class="btn btn-sm" data-ai-prompt="${esc(p)}">${esc(p)}</button>`).join('')}
+        </div>
+        <form id="ai-form" style="display:flex;gap:8px;flex-wrap:wrap">
+          <input id="ai-input" class="search-box" style="max-width:none;flex:1" placeholder="Ask for a revision plan, quiz, or study habit insight..." required />
+          <button class="btn btn-primary" type="submit">${icon('send')} Ask AI</button>
         </form>
       </div>
     `;
@@ -833,6 +916,221 @@
       { title: 'Task Finisher', unlocked: m.tasksDone >= 3 }
     ];
     return `<div class="grid-2">${badges.map(b => `<div class="card"><h3>${esc(b.title)}</h3><span class="badge ${b.unlocked ? 'badge-emerald' : ''}" style="margin-top:8px">${b.unlocked ? 'Unlocked' : 'Locked'}</span></div>`).join('')}</div>`;
+  }
+
+  function getUserDataByEmail(email) {
+    const key = STORAGE_KEYS.dataPrefix + email;
+    const existing = JSON.parse(localStorage.getItem(key) || 'null');
+    if (existing) return existing;
+    return seedUserData();
+  }
+
+  function buildActivityHistory(targetData) {
+    const items = [];
+    (targetData.sessions || []).forEach(s => {
+      items.push({
+        type: 'session',
+        color: '#10b981',
+        date: s.date || todayStr(),
+        title: `Study Session: ${s.topic || subjectName(targetData, s.subjectId)}`,
+        detail: `${subjectName(targetData, s.subjectId)} • ${s.durationMins} min • ${s.type || 'Focus'} • Rating ${s.rating || 4}/5`
+      });
+    });
+    (targetData.tasks || []).forEach(t => {
+      items.push({
+        type: 'task',
+        color: t.status === 'done' ? '#10b981' : '#4f46e5',
+        date: t.dueDate || todayStr(),
+        title: `Task (${t.status.replace('_', ' ')}): ${t.title}`,
+        detail: `${subjectName(targetData, t.subjectId)} • ${t.category || 'General'} • Priority: ${t.priority || 'Medium'}`
+      });
+    });
+    (targetData.exams || []).forEach(e => {
+      items.push({
+        type: 'exam',
+        color: '#ef4444',
+        date: e.date || todayStr(),
+        title: `Exam: ${subjectName(targetData, e.subjectId)}`,
+        detail: `${e.location || 'TBA'} • ${e.time || 'TBA'} • Prep: ${e.prepPct || 0}%`
+      });
+    });
+    (targetData.notes || []).forEach(n => {
+      items.push({
+        type: 'note',
+        color: '#7c3aed',
+        date: todayStr(),
+        title: `Note: ${n.title}`,
+        detail: `${subjectName(targetData, n.subjectId)} • Folder: ${n.folder || 'General'}`
+      });
+    });
+    (targetData.habits || []).forEach(h => {
+      (h.logs || []).slice(-3).forEach(logDate => {
+        items.push({
+          type: 'habit',
+          color: '#f59e0b',
+          date: logDate,
+          title: `Habit Check-in: ${h.name}`,
+          detail: `Current streak: ${h.streak || 0} days`
+        });
+      });
+    });
+    return items.sort((a, b) => String(b.date).localeCompare(String(a.date)));
+  }
+
+  function renderAdmin(data, account, m) {
+    const accounts = loadAccounts();
+    const inspectedEmail = state.adminUserEmail && accounts.some(a => a.email === state.adminUserEmail)
+      ? state.adminUserEmail
+      : account.email;
+    const targetAcc = accounts.find(a => a.email === inspectedEmail) || account;
+    const targetData = targetAcc.email === account.email ? data : getUserDataByEmail(targetAcc.email);
+    const tm = targetAcc.email === account.email ? m : computeMetrics(targetData);
+    const initials = (targetAcc.profile?.name || 'U').split(' ').map(w => w[0]).slice(0, 2).join('').toUpperCase();
+    const isSelf = targetAcc.email === account.email;
+
+    const allHistory = buildActivityHistory(targetData);
+    const filter = state.adminHistoryFilter || 'all';
+    const filteredHistory = filter === 'all' ? allHistory : allHistory.filter(i => i.type === filter);
+
+    const totalSessionsAll = accounts.reduce((sum, a) => sum + (getUserDataByEmail(a.email).sessions || []).length, 0);
+    const totalTasksAll = accounts.reduce((sum, a) => sum + (getUserDataByEmail(a.email).tasks || []).length, 0);
+    const storageBytes = Object.keys(localStorage)
+      .filter(k => k.startsWith('st_'))
+      .reduce((sum, k) => sum + ((localStorage.getItem(k) || '').length * 2), 0);
+    const storageKB = (storageBytes / 1024).toFixed(1);
+
+    return `
+      <div class="card profile-banner">
+        <div class="profile-banner-main">
+          <div class="avatar avatar-lg">${esc(initials)}</div>
+          <div>
+            <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
+              <h1 style="font-size:22px">${esc(targetAcc.profile?.name || 'Unnamed User')}</h1>
+              <span class="badge ${targetAcc.role === 'Admin' ? 'badge-warn' : 'badge-accent'}">${esc(targetAcc.role || 'Student')}</span>
+              <span class="badge badge-emerald">${targetAcc.verified ? 'Verified' : 'Unverified'}</span>
+              ${!isSelf ? '<span class="badge">Inspecting User</span>' : ''}
+            </div>
+            <div class="muted" style="margin-top:4px">${esc(targetAcc.email)} • ${esc(targetAcc.profile?.institution || 'Institution not set')} • ${esc(targetAcc.profile?.course || 'Course not set')}</div>
+            <div class="muted" style="margin-top:2px;font-size:12px">Joined: ${esc(targetAcc.createdAt || '2026-09-01')} • Timezone: ${esc(targetAcc.profile?.timezone || 'Local')}</div>
+          </div>
+        </div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap">
+          ${!isSelf ? `<button class="btn btn-sm" id="admin-back-self">View My Profile</button>` : `<button class="btn btn-sm btn-primary" data-nav="settings">Edit Profile</button>`}
+          <button class="btn btn-sm btn-emerald" id="admin-export-user">Export User JSON</button>
+        </div>
+      </div>
+
+      <div class="tab-bar">
+        <button class="tab-btn ${state.adminTab === 'overview' ? 'active' : ''}" data-admin-tab="overview">Profile & Overview</button>
+        <button class="tab-btn ${state.adminTab === 'history' ? 'active' : ''}" data-admin-tab="history">Activity History (${allHistory.length})</button>
+        <button class="tab-btn ${state.adminTab === 'users' ? 'active' : ''}" data-admin-tab="users">All Users (${accounts.length})</button>
+        <button class="tab-btn ${state.adminTab === 'system' ? 'active' : ''}" data-admin-tab="system">System & Storage</button>
+      </div>
+
+      ${state.adminTab === 'overview' ? `
+        <div class="grid-4">
+          <div class="card kpi-card"><div class="muted">Total Study Time</div><div class="kpi-val">${(tm.totalMins / 60).toFixed(1)}h</div><div class="muted">${(targetData.sessions || []).length} recorded sessions</div></div>
+          <div class="card kpi-card"><div class="muted">Tasks Completed</div><div class="kpi-val">${tm.tasksDone}</div><div class="muted">${tm.tasksPending} pending</div></div>
+          <div class="card kpi-card"><div class="muted">Streak & Level</div><div class="kpi-val">${tm.streak}d • Lvl ${tm.level}</div><div class="muted">${tm.xp} XP earned</div></div>
+          <div class="card kpi-card"><div class="muted">Productivity Score</div><div class="kpi-val">${tm.productivityScore}%</div><div class="muted">${(targetData.subjects || []).length} subjects • ${(targetData.notes || []).length} notes</div></div>
+        </div>
+
+        <div class="card">
+          <div class="card-head"><h3>User Details</h3><span class="badge">${esc(targetData.settings?.privacy || 'private')} workspace</span></div>
+          <div class="detail-list">
+            <div class="detail-item"><div class="detail-label">Full Name</div><div class="detail-value">${esc(targetAcc.profile?.name || '—')}</div></div>
+            <div class="detail-item"><div class="detail-label">Email Address</div><div class="detail-value">${esc(targetAcc.email)}</div></div>
+            <div class="detail-item"><div class="detail-label">Role</div><div class="detail-value">${esc(targetAcc.role || 'Student')}</div></div>
+            <div class="detail-item"><div class="detail-label">Institution</div><div class="detail-value">${esc(targetAcc.profile?.institution || '—')}</div></div>
+            <div class="detail-item"><div class="detail-label">Course</div><div class="detail-value">${esc(targetAcc.profile?.course || '—')}</div></div>
+            <div class="detail-item"><div class="detail-label">Department / Semester</div><div class="detail-value">${esc(targetAcc.profile?.department || '—')} • ${esc(targetAcc.profile?.semester || '—')}</div></div>
+            <div class="detail-item"><div class="detail-label">Preferred Hours</div><div class="detail-value">${esc(targetAcc.profile?.preferredHours || '—')}</div></div>
+            <div class="detail-item"><div class="detail-label">Daily Study Target</div><div class="detail-value">${Number(targetAcc.profile?.dailyTargetMins || 180)} mins / day</div></div>
+          </div>
+          <div class="detail-item" style="margin-top:12px">
+            <div class="detail-label">Academic Goals</div>
+            <div class="detail-value">${esc(targetAcc.profile?.goals || 'No goals recorded yet.')}</div>
+          </div>
+        </div>
+      ` : state.adminTab === 'history' ? `
+        <div class="card">
+          <div class="card-head">
+            <h3>History for ${esc(targetAcc.profile?.name || targetAcc.email)}</h3>
+            <div style="display:flex;gap:6px;flex-wrap:wrap">
+              ${['all', 'session', 'task', 'exam', 'note', 'habit'].map(f => `
+                <button class="btn btn-sm ${filter === f ? 'btn-primary' : ''}" data-admin-hist-filter="${f}">${f.toUpperCase()}</button>
+              `).join('')}
+            </div>
+          </div>
+          <div class="timeline">
+            ${filteredHistory.length ? filteredHistory.map(item => `
+              <div class="timeline-item">
+                <span class="timeline-dot" style="background:${item.color}"></span>
+                <div>
+                  <div style="font-weight:700;font-size:13.5px">${esc(item.title)}</div>
+                  <div class="muted" style="font-size:12.5px">${esc(item.detail)}</div>
+                </div>
+                <span class="badge">${esc(item.date)}</span>
+              </div>
+            `).join('') : '<div class="muted">No history entries match this filter.</div>'}
+          </div>
+        </div>
+      ` : state.adminTab === 'users' ? `
+        <div class="card">
+          <div class="card-head">
+            <h3>Registered Accounts (${accounts.length})</h3>
+            <span class="muted">Manage roles, inspect history, or remove local accounts</span>
+          </div>
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th>User</th><th>Role</th><th>Institution / Course</th><th>Study Time</th><th>Tasks</th><th>Streak</th><th>Actions</th></tr></thead>
+              <tbody>
+                ${accounts.map(a => {
+                  const uData = a.email === account.email ? data : getUserDataByEmail(a.email);
+                  const um = computeMetrics(uData);
+                  const isCurrent = a.email === account.email;
+                  return `<tr>
+                    <td>
+                      <div style="font-weight:700">${esc(a.profile?.name || 'User')}${isCurrent ? ' <span class="badge badge-emerald">You</span>' : ''}</div>
+                      <div class="muted" style="font-size:12px">${esc(a.email)}</div>
+                    </td>
+                    <td><span class="badge ${a.role === 'Admin' ? 'badge-warn' : 'badge-accent'}">${esc(a.role || 'Student')}</span></td>
+                    <td>${esc(a.profile?.institution || '—')}<div class="muted" style="font-size:12px">${esc(a.profile?.course || '—')}</div></td>
+                    <td>${(um.totalMins / 60).toFixed(1)}h</td>
+                    <td>${um.tasksDone} done / ${um.tasksPending} open</td>
+                    <td>${um.streak}d</td>
+                    <td>
+                      <div style="display:flex;gap:6px;flex-wrap:wrap">
+                        <button class="btn btn-sm btn-primary" data-admin-inspect="${esc(a.email)}">Inspect</button>
+                        <button class="btn btn-sm" data-admin-toggle-role="${esc(a.email)}">${a.role === 'Admin' ? 'Set Student' : 'Set Admin'}</button>
+                        ${!isCurrent ? `<button class="btn btn-sm btn-danger" data-admin-delete="${esc(a.email)}">Delete</button>` : ''}
+                      </div>
+                    </td>
+                  </tr>`;
+                }).join('')}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      ` : `
+        <div class="grid-3">
+          <div class="card kpi-card"><div class="muted">Registered Accounts</div><div class="kpi-val">${accounts.length}</div><div class="muted">Stored locally in browser</div></div>
+          <div class="card kpi-card"><div class="muted">Total Sessions (All Users)</div><div class="kpi-val">${totalSessionsAll}</div><div class="muted">${totalTasksAll} total tasks</div></div>
+          <div class="card kpi-card"><div class="muted">Local Storage Usage</div><div class="kpi-val">${storageKB} KB</div><div class="muted">Prefix: st_*</div></div>
+        </div>
+        <div class="card">
+          <div class="card-head"><h3>Workspace Preferences & Export</h3></div>
+          <div class="detail-list">
+            <div class="detail-item"><div class="detail-label">Current Theme</div><div class="detail-value">${esc(data.settings?.theme || 'light')} / ${esc(data.settings?.accent || 'indigo')}</div></div>
+            <div class="detail-item"><div class="detail-label">Pomodoro Preset</div><div class="detail-value">${Number(data.settings?.pomodoro || 25)}m focus • ${Number(data.settings?.shortBreak || 5)}m break</div></div>
+            <div class="detail-item"><div class="detail-label">Active Notifications</div><div class="detail-value">${(data.notifications || []).filter(n => !n.read).length} unread / ${(data.notifications || []).length} total</div></div>
+          </div>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:14px">
+            <button class="btn btn-sm btn-emerald" id="admin-export-all">Export All Accounts & Data (JSON)</button>
+          </div>
+        </div>
+      `}
+    `;
   }
 
   function renderSettings(data, account) {
@@ -1166,6 +1464,17 @@
       });
     }
 
+    document.querySelectorAll('[data-ai-prompt]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const input = document.getElementById('ai-input');
+        const form = document.getElementById('ai-form');
+        if (input && form) {
+          input.value = btn.dataset.aiPrompt;
+          form.requestSubmit();
+        }
+      });
+    });
+
     const aiForm = document.getElementById('ai-form');
     if (aiForm) {
       aiForm.addEventListener('submit', e => {
@@ -1229,6 +1538,96 @@
         render();
       });
     }
+
+    document.querySelectorAll('[data-admin-tab]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        state.adminTab = btn.dataset.adminTab;
+        render();
+      });
+    });
+
+    document.querySelectorAll('[data-admin-hist-filter]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        state.adminHistoryFilter = btn.dataset.adminHistFilter;
+        render();
+      });
+    });
+
+    document.querySelectorAll('[data-admin-inspect]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        state.adminUserEmail = btn.dataset.adminInspect;
+        state.adminTab = 'overview';
+        render();
+      });
+    });
+
+    const backSelfBtn = document.getElementById('admin-back-self');
+    if (backSelfBtn) {
+      backSelfBtn.addEventListener('click', () => {
+        state.adminUserEmail = null;
+        render();
+      });
+    }
+
+    document.querySelectorAll('[data-admin-toggle-role]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const email = btn.dataset.adminToggleRole;
+        const accounts = loadAccounts();
+        const acc = accounts.find(a => a.email === email);
+        if (acc) {
+          acc.role = acc.role === 'Admin' ? 'Student' : 'Admin';
+          localStorage.setItem(STORAGE_KEYS.accounts, JSON.stringify(accounts));
+          toast(`Role updated to ${acc.role}`);
+          render();
+        }
+      });
+    });
+
+    document.querySelectorAll('[data-admin-delete]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const email = btn.dataset.adminDelete;
+        if (email === state.email) return toast('Cannot delete the currently signed-in account');
+        const accounts = loadAccounts().filter(a => a.email !== email);
+        localStorage.setItem(STORAGE_KEYS.accounts, JSON.stringify(accounts));
+        localStorage.removeItem(STORAGE_KEYS.dataPrefix + email);
+        if (state.adminUserEmail === email) state.adminUserEmail = null;
+        toast('Account deleted');
+        render();
+      });
+    });
+
+    const exportUserBtn = document.getElementById('admin-export-user');
+    if (exportUserBtn) {
+      exportUserBtn.addEventListener('click', () => {
+        const email = state.adminUserEmail || state.email;
+        const acc = loadAccounts().find(a => a.email === email);
+        const payload = { account: acc, data: getUserDataByEmail(email) };
+        const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `study-tracker-user-${email.replace(/[^a-z0-9]/gi, '_')}.json`;
+        a.click();
+        URL.revokeObjectURL(url);
+        toast('User data exported');
+      });
+    }
+
+    const exportAllBtn = document.getElementById('admin-export-all');
+    if (exportAllBtn) {
+      exportAllBtn.addEventListener('click', () => {
+        const accounts = loadAccounts();
+        const payload = accounts.map(acc => ({ account: acc, data: getUserDataByEmail(acc.email) }));
+        const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `study-tracker-all-users-${todayStr()}.json`;
+        a.click();
+        URL.revokeObjectURL(url);
+        toast('All users exported');
+      });
+    }
   }
 
   function recordTimerSession(data) {
@@ -1255,10 +1654,34 @@
     render();
   }
 
+  function animateCounters() {
+    document.querySelectorAll('[data-count]').forEach(el => {
+      const target = Number(el.dataset.count || 0);
+      const suffix = el.dataset.suffix || '';
+      if (!target || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+      const start = performance.now();
+      const duration = 520;
+      const step = now => {
+        const p = Math.min(1, (now - start) / duration);
+        const eased = 1 - Math.pow(1 - p, 3);
+        el.textContent = `${Math.round(target * eased)}${suffix}`;
+        if (p < 1) requestAnimationFrame(step);
+      };
+      requestAnimationFrame(step);
+    });
+  }
+
   function render() {
     loadAccounts();
-    if (!state.email) return renderAuth();
-    renderApp();
+    if (!state.email) {
+      renderAuth();
+    } else {
+      renderApp();
+    }
+    if (window.lucide && typeof window.lucide.createIcons === 'function') {
+      window.lucide.createIcons();
+    }
+    animateCounters();
   }
 
   render();

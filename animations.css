@@ -1,0 +1,241 @@
+/* =========================================================
+   STUDY TRACKER — Premium Visual Identity & Motion System
+   Deep Navy • Indigo • Violet • Electric Blue
+   ========================================================= */
+
+:root {
+  --bg: #f4f6fc;
+  --surface: rgba(255, 255, 255, 0.84);
+  --surface-2: rgba(238, 242, 255, 0.9);
+  --surface-3: rgba(248, 250, 255, 0.88);
+  --text: #0b1120;
+  --muted: #5b6884;
+  --border: rgba(99, 102, 241, 0.16);
+  --accent: #4f46e5;
+  --accent-2: #7c3aed;
+  --electric: #2563eb;
+  --glow: rgba(99, 102, 241, 0.28);
+  --shadow: 0 12px 32px -14px rgba(15, 23, 42, 0.14);
+  --shadow-lg: 0 24px 60px -20px rgba(79, 70, 229, 0.24);
+}
+
+[data-theme="dark"] {
+  --bg: #050914;
+  --surface: rgba(13, 20, 40, 0.72);
+  --surface-2: rgba(28, 39, 74, 0.68);
+  --surface-3: rgba(10, 16, 33, 0.75);
+  --text: #f8fafc;
+  --muted: #9aa8c7;
+  --border: rgba(129, 140, 248, 0.18);
+  --accent: #6366f1;
+  --accent-2: #8b5cf6;
+  --electric: #38bdf8;
+  --glow: rgba(99, 102, 241, 0.42);
+  --shadow: 0 16px 40px -16px rgba(0, 0, 0, 0.68);
+  --shadow-lg: 0 28px 70px -20px rgba(79, 70, 229, 0.36);
+}
+
+/* Ambient Animated Aurora Background */
+.bg-aurora {
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  overflow: hidden;
+  pointer-events: none;
+  background:
+    radial-gradient(60% 50% at 12% 8%, color-mix(in srgb, var(--accent) 18%, transparent), transparent 65%),
+    radial-gradient(50% 45% at 88% 14%, color-mix(in srgb, var(--accent-2) 16%, transparent), transparent 65%),
+    radial-gradient(45% 40% at 50% 96%, color-mix(in srgb, var(--electric) 12%, transparent), transparent 70%),
+    var(--bg);
+}
+
+.aurora-orb {
+  position: absolute;
+  border-radius: 50%;
+  filter: blur(78px);
+  opacity: 0.42;
+  animation: orbFloat 18s ease-in-out infinite alternate;
+}
+
+.aurora-orb.orb-1 {
+  width: 420px;
+  height: 420px;
+  top: -120px;
+  left: -90px;
+  background: linear-gradient(135deg, var(--accent), var(--electric));
+}
+
+.aurora-orb.orb-2 {
+  width: 380px;
+  height: 380px;
+  top: 20%;
+  right: -120px;
+  background: linear-gradient(135deg, var(--accent-2), var(--accent));
+  animation-duration: 22s;
+  animation-delay: -6s;
+}
+
+.aurora-orb.orb-3 {
+  width: 340px;
+  height: 340px;
+  bottom: -120px;
+  left: 35%;
+  background: linear-gradient(135deg, var(--electric), var(--accent-2));
+  animation-duration: 25s;
+  animation-delay: -11s;
+}
+
+@keyframes orbFloat {
+  0% { transform: translate(0, 0) scale(1); }
+  50% { transform: translate(28px, -22px) scale(1.06); }
+  100% { transform: translate(-20px, 18px) scale(0.96); }
+}
+
+/* Glassmorphic Shell */
+.sidebar,
+.topbar,
+.card,
+.mobile-nav {
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+}
+
+.brand-mark {
+  box-shadow: 0 10px 24px -6px var(--glow);
+  background: linear-gradient(135deg, var(--accent), var(--accent-2), var(--electric));
+  background-size: 200% 200%;
+  animation: gradientShift 7s ease infinite;
+}
+
+@keyframes gradientShift {
+  0% { background-position: 0% 50%; }
+  50% { background-position: 100% 50%; }
+  100% { background-position: 0% 50%; }
+}
+
+.nav-btn {
+  transition: transform 0.16s ease, background 0.18s ease, color 0.18s ease, box-shadow 0.18s ease;
+}
+
+.nav-btn:hover {
+  transform: translateX(3px);
+}
+
+.nav-btn.active {
+  background: linear-gradient(135deg, var(--accent), var(--accent-2));
+  box-shadow: 0 10px 22px -10px var(--glow);
+}
+
+/* Premium Cards & Glow Hover */
+.card {
+  border: 1px solid var(--border);
+  box-shadow: var(--shadow);
+  transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1), border-color 0.22s ease, box-shadow 0.22s ease;
+}
+
+.card:hover {
+  transform: translateY(-2px);
+  border-color: color-mix(in srgb, var(--accent) 44%, var(--border));
+  box-shadow: var(--shadow-lg);
+}
+
+.hero-banner {
+  position: relative;
+  overflow: hidden;
+  background:
+    radial-gradient(circle at top right, color-mix(in srgb, var(--electric) 22%, transparent), transparent 52%),
+    linear-gradient(135deg, color-mix(in srgb, var(--accent) 16%, var(--surface)), color-mix(in srgb, var(--accent-2) 12%, var(--surface)));
+  border: 1px solid color-mix(in srgb, var(--accent) 34%, var(--border));
+}
+
+.kpi-card .kpi-val {
+  background: linear-gradient(135deg, var(--text), var(--accent));
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+[data-theme="dark"] .kpi-card .kpi-val {
+  background: linear-gradient(135deg, #ffffff, #a5b4fc);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+/* Progress Bar Shimmer */
+.progress > div {
+  position: relative;
+  overflow: hidden;
+}
+
+.progress > div::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.35), transparent);
+  animation: shimmer 2.4s linear infinite;
+}
+
+@keyframes shimmer {
+  0% { transform: translateX(-100%); }
+  100% { transform: translateX(100%); }
+}
+
+/* Glowing Circular Timer */
+.timer-ring {
+  filter: drop-shadow(0 0 18px color-mix(in srgb, var(--emerald) 35%, transparent));
+  transition: filter 0.3s ease;
+}
+
+.timer-ring circle:last-child {
+  transition: stroke-dashoffset 0.5s linear;
+}
+
+/* Button Micro-interactions */
+.btn-primary {
+  background: linear-gradient(135deg, var(--accent), var(--accent-2));
+  box-shadow: 0 10px 22px -10px var(--glow);
+}
+
+.btn-primary:hover {
+  box-shadow: 0 14px 28px -10px var(--glow);
+  transform: translateY(-1.5px);
+}
+
+/* Staggered Entrance */
+.main-view > * {
+  animation: cardReveal 0.36s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.main-view > *:nth-child(2) { animation-delay: 0.05s; }
+.main-view > *:nth-child(3) { animation-delay: 0.1s; }
+.main-view > *:nth-child(4) { animation-delay: 0.15s; }
+.main-view > *:nth-child(5) { animation-delay: 0.2s; }
+
+@keyframes cardReveal {
+  from {
+    opacity: 0;
+    transform: translateY(12px) scale(0.99);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+/* Auth Screen Glass Polish */
+.auth-card {
+  box-shadow: var(--shadow-lg);
+  border: 1px solid color-mix(in srgb, var(--accent) 28%, var(--border));
+  animation: cardReveal 0.45s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+/* Respect Reduced Motion */
+@media (prefers-reduced-motion: reduce) {
+  .aurora-orb,
+  .brand-mark,
+  .progress > div::after,
+  .main-view > * {
+    animation: none !important;
+  }
+}
